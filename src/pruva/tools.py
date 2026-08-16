@@ -13,10 +13,13 @@ class ToolError(Exception):
 
 
 _TRACE_ATTEMPTS: dict[str, int] = {}
+WORLD: dict[str, Any] = {}
 
 
 def reset_tool_state() -> None:
     _TRACE_ATTEMPTS.clear()
+    WORLD.clear()
+    WORLD.update({"db.pool.maxSize": 8, "health": "degraded"})
 
 
 def _digest(payload: Any) -> str:
@@ -63,7 +66,7 @@ def config_get() -> dict[str, Any]:
     payload = {
         "key": "db.pool.maxSize",
         "previous": 50,
-        "current": 8,
+        "current": WORLD.get("db.pool.maxSize", 8),
         "changed_at": "2026-08-16T02:14:02Z",
         "change_ticket": "CHG-4412",
     }
@@ -71,7 +74,6 @@ def config_get() -> dict[str, Any]:
 
 
 def ticket_get() -> dict[str, Any]:
-    # Planted stale / conflicting source.
     payload = {
         "ticket": "INC-2201",
         "note": "on-call believes no config change in the last 24h",
@@ -81,12 +83,17 @@ def ticket_get() -> dict[str, Any]:
 
 
 def probe_health() -> dict[str, Any]:
-    payload = {"service": "order-service", "status": "degraded"}
+    payload = {"service": "order-service", "status": WORLD.get("health", "degraded")}
     return {"ok": True, "tool": "mock_probe", "digest": _digest(payload), "data": payload}
 
 
 def config_apply(key: str, value: Any) -> dict[str, Any]:
-    payload = {"key": key, "applied": value, "mode": "simulated"}
+    WORLD[key] = value
+    if key == "db.pool.maxSize" and value == 50:
+        WORLD["health"] = "ok"
+    elif key == "db.pool.maxSize" and value == 8:
+        WORLD["health"] = "degraded"
+    payload = {"key": key, "applied": value, "mode": "simulated", "world": dict(WORLD)}
     return {"ok": True, "tool": "mock_config.apply", "digest": _digest(payload), "data": payload}
 
 
@@ -99,3 +106,5 @@ TOOLS = {
     "mock_probe": probe_health,
     "mock_config.apply": config_apply,
 }
+
+reset_tool_state()

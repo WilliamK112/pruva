@@ -11,13 +11,14 @@
     }
     * { box-sizing: border-box; }
     body { margin: 0; font: 14px/1.45 ui-sans-serif, system-ui; background: var(--bg); color: var(--ink); }
-    header { padding: 20px 28px 8px; display: flex; justify-content: space-between; align-items: end; }
+    header { padding: 20px 28px 8px; display: flex; justify-content: space-between; align-items: end; gap: 12px; }
     h1 { margin: 0; font-size: 22px; letter-spacing: .04em; }
     .tag { color: var(--muted); }
     button {
       background: var(--acc); color: #041018; border: 0; border-radius: 8px;
       padding: 8px 14px; font-weight: 700; cursor: pointer;
     }
+    button.ghost { background: transparent; color: var(--acc); border: 1px solid var(--line); }
     main { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; padding: 16px 28px 32px; }
     section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
     h2 { margin: 0 0 10px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
@@ -29,64 +30,102 @@
     .graph { display: flex; gap: 8px; flex-wrap: wrap; }
     .node { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 120px; }
     pre { white-space: pre-wrap; color: var(--muted); font-size: 12px; margin: 0; max-height: 220px; overflow: auto; }
+    .actions { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
   <header>
     <div>
       <h1>PRUVA</h1>
-      <div class="tag">The settlement layer for AI agents · 主张在结算前不是事实</div>
+      <div class="tag">Claim is not a fact until settlement</div>
     </div>
-    <button id="go">Run incident demo</button>
+    <div class="actions">
+      <button id="goA">Demo A · incident</button>
+      <button id="goB" class="ghost">Demo B · GitHub</button>
+    </div>
   </header>
   <main>
     <section>
-      <h2>Run</h2>
+      <h2>Run / risk / approval</h2>
       <div class="row" id="meta">waiting</div>
       <h2>Task graph</h2>
       <div class="graph" id="graph"></div>
     </section>
     <section>
-      <h2>Claims / conflicts / actions</h2>
+      <h2>Agents / claims / verdicts</h2>
       <ul id="claims"></ul>
     </section>
     <section>
-      <h2>Evidence</h2>
+      <h2>Evidence / conflicts / skills</h2>
       <ul id="evidence"></ul>
     </section>
     <section>
-      <h2>Trace</h2>
+      <h2>Execution / rollback / trace</h2>
       <pre id="trace"></pre>
     </section>
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
-    const tone = (s) => s.includes("SETTLED") || s.includes("executed") || s.includes("done") ? "ok"
-      : s.includes("REJECT") || s.includes("error") ? "no" : "wait";
-    async function run() {
-      const res = await fetch("/runs", { method: "POST", headers: {"Content-Type":"application/json"}, body: "{}" });
+    const tone = (s) => {
+      s = String(s || "");
+      if (["SETTLED","executed","approved","done","ok"].some(x => s.includes(x))) return "ok";
+      if (["REJECT","error","CONFLICT","ROLLED"].some(x => s.includes(x))) return "no";
+      if (["UNSETTLED","AWAITING","pending"].some(x => s.includes(x))) return "wait";
+      return "wait";
+    };
+    async function run(body) {
+      const res = await fetch("/runs", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(body)
+      });
       const data = await res.json();
+      const settled = (data.claims || []).filter(c => c.status === "SETTLED").length;
+      const rejected = (data.claims || []).filter(c => c.status === "REJECTED").length;
       $("meta").innerHTML = [
-        data.run_id, data.status, data.agents.join(" · "),
-        `replans ${data.replan_count}`, `spans ${data.traces.length}`
-      ].map(x => `<span class="pill">${x}</span>`).join("");
-      $("graph").innerHTML = data.task_graph.map(t =>
+        data.run_id, data.status, data.collaboration,
+        `agents ${ (data.agents || []).join(",") }`,
+        `SETTLED ${settled}`, `REJECTED ${rejected}`,
+        `CONFLICT ${(data.conflicts||[]).length}`,
+        data.status === "AWAITING_APPROVAL" ? "AWAITING APPROVAL" : data.status,
+        `replans ${data.replan_count}`
+      ].map(x => `<span class="pill ${tone(String(x))}">${x}</span>`).join("");
+      $("graph").innerHTML = (data.task_graph || []).map(t =>
         `<div class="node"><b>${t.id}</b><div class="${tone(t.status)}">${t.owner} · ${t.status}</div></div>`
       ).join("");
-      const claims = data.claims.map(c =>
-        `<li class="${tone(c.status)}"><b>${c.status}</b> ${c.statement}</li>`).join("");
-      const conflicts = data.conflicts.map(c =>
-        `<li class="wait"><b>CONFLICT</b> ${c.reason}<div class="tag">${c.resolution}</div></li>`).join("");
-      const actions = data.actions.map(a =>
+      const claims = (data.claims || []).map(c =>
+        `<li class="${tone(c.status)}"><b>${c.status}</b> [${c.claim_type}] ${c.statement}</li>`).join("");
+      const verdicts = (data.verdicts || []).map(v =>
+        `<li class="${tone(v.status)}"><b>VERDICT ${v.status}</b> ${v.layer}: ${v.reason}</li>`).join("");
+      const conflicts = (data.conflicts || []).map(c =>
+        `<li class="no"><b>CONFLICT</b> ${c.reason}<div class="tag">${c.resolution}</div></li>`).join("");
+      const actions = (data.actions || []).map(a =>
         `<li class="${tone(a.status)}"><b>${a.risk} ${a.status}</b> ${a.title}</li>`).join("");
-      $("claims").innerHTML = claims + conflicts + actions;
-      $("evidence").innerHTML = data.evidence.map(e =>
-        `<li><b>${e.source}</b> ${e.digest} — ${e.summary}</li>`).join("");
-      $("trace").textContent = data.traces.map(s =>
-        `${s.agent_id.padEnd(13)} ${s.skill_id.padEnd(22)} ${s.status} ${s.error_type} ${s.latency_ms}ms`
-      ).join("\n");
+      $("claims").innerHTML = claims + verdicts + conflicts + actions || "<li>none</li>";
+      $("evidence").innerHTML = (data.evidence || []).map(e =>
+        `<li><b>${e.authority_grade || "?"} ${e.source}</b> ${e.digest} — ${e.summary}</li>`
+      ).join("") + (data.traces || []).slice(0, 8).map(s =>
+        `<li class="tag">${s.agent_id} · ${s.skill_id} · ${s.status}</li>`
+      ).join("");
+      $("trace").textContent = [
+        ...(data.actions || []).map(a =>
+          `${a.status.padEnd(18)} ${a.risk} exec=${JSON.stringify(a.execution_receipt||{})} verify=${JSON.stringify(a.verification_receipt||{})} rb=${JSON.stringify(a.rollback_receipt||{})}`
+        ),
+        "",
+        ...(data.traces || []).map(s =>
+          `${(s.agent_id||"").padEnd(13)} ${(s.skill_id||"").padEnd(22)} ${s.status} ${s.error_type||""} ${s.latency_ms}ms`
+        )
+      ].join("\n");
     }
-    $("go").onclick = run;
+    $("goA").onclick = () => run({});
+    $("goB").onclick = () => run({
+      scenario: "github_release",
+      github: { fixture: {
+        commit: { sha: "abc123def", html_url: "https://example/commit" },
+        workflow: { state: "success", sha: "abc123def" },
+        files: { files: ["src/pruva/runtime.py"] }
+      }}
+    });
   </script>
 </body>
 </html>

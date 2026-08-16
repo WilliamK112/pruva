@@ -52,6 +52,13 @@ class Epistemic(str, Enum):
     UNVERIFIED = "unverified"
 
 
+class EvidenceGrade(str, Enum):
+    A = "A"  # authoritative / direct
+    B = "B"  # strong independent
+    C = "C"  # secondary / indirect
+    D = "D"  # agent inference
+
+
 class AgentMessage(BaseModel):
     sender: str
     receiver: str
@@ -70,9 +77,14 @@ class Evidence(BaseModel):
     kind: str
     pointer: str
     digest: str
+    content_hash: str = ""
     summary: str
     collected_by: str
     created_at: str = Field(default_factory=utcnow)
+    timestamp: str = Field(default_factory=utcnow)
+    authority_grade: EvidenceGrade = EvidenceGrade.B
+    freshness: str = "fresh"
+    raw_reference: str = ""
     raw: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -80,6 +92,7 @@ class Claim(BaseModel):
     claim_id: str = Field(default_factory=lambda: _id("clm"))
     author: str
     statement: str
+    claim_type: str = "generic"
     confidence: float
     risk: Risk = Risk.R0
     evidence_ids: list[str] = Field(default_factory=list)
@@ -114,9 +127,20 @@ class Task(BaseModel):
     priority: int = 1
     risk: Risk = Risk.R0
     required_skills: list[str] = Field(default_factory=list)
+    required_permissions: Risk = Risk.R0
     required_evidence: list[str] = Field(default_factory=list)
     verification_rule: str = "pyramid"
+    retry_policy: dict[str, Any] = Field(default_factory=lambda: {"max": 2})
+    fallback: str = "escalate"
     status: str = "pending"
+
+
+class Approval(BaseModel):
+    approval_id: str = Field(default_factory=lambda: _id("apr"))
+    action_id: str
+    actor: str
+    decision: str = "approved"
+    at: str = Field(default_factory=utcnow)
 
 
 class ActionProposal(BaseModel):
@@ -126,9 +150,15 @@ class ActionProposal(BaseModel):
     skill: str
     before_state: dict[str, Any] = Field(default_factory=dict)
     after_state: dict[str, Any] = Field(default_factory=dict)
+    expected_state: dict[str, Any] = Field(default_factory=dict)
     rollback: list[str] = Field(default_factory=list)
     status: str = "proposed"
+    required_approvers: int = 1
+    approvals: list[Approval] = Field(default_factory=list)
     receipt: dict[str, Any] = Field(default_factory=dict)
+    execution_receipt: dict[str, Any] = Field(default_factory=dict)
+    verification_receipt: dict[str, Any] = Field(default_factory=dict)
+    rollback_receipt: dict[str, Any] = Field(default_factory=dict)
 
 
 class Span(BaseModel):
@@ -184,6 +214,7 @@ class Run(BaseModel):
     assumptions: list[str] = Field(default_factory=list)
     decisions: list[str] = Field(default_factory=list)
     risks: list[str] = Field(default_factory=list)
+    collaboration: str = "local"
     replan_count: int = 0
     created_at: str = Field(default_factory=utcnow)
     updated_at: str = Field(default_factory=utcnow)

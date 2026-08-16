@@ -1,18 +1,16 @@
 from __future__ import annotations
 
 from pruva.models import Run
-
-_RUNS: dict[str, Run] = {}
+from pruva.storage import default_store
 
 
 def save(run: Run) -> Run:
-    _RUNS[run.run_id] = run
-    return run
+    return default_store().save(run)
 
 
 def get(run_id: str) -> Run | None:
-    return _RUNS.get(run_id)
+    return default_store().get(run_id)
 
 
 def list_runs() -> list[Run]:
-    return list(_RUNS.values())
+    return default_store().list_runs()

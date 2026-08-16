@@ -1,6 +1,9 @@
 # Observability
 
-MVP implements **Trace + Logs + lightweight Metrics**.
+MVP implements **Trace + Logs + lightweight Metrics** using the OpenTelemetry SDK
+(`opentelemetry-api` / `opentelemetry-sdk`). Spans are created for run, skill, tool,
+verification, and execution. Console export is opt-in via `PRUVA_OTEL_CONSOLE=1`.
+OTLP / Jaeger is next, not faked.
 
 ## Span shape (OpenTelemetry GenAI-aligned)
 

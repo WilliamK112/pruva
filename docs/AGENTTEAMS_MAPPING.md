@@ -1,58 +1,55 @@
 # AgentTeams Mapping
 
-Source of truth: [agentscope-ai/AgentTeams](https://github.com/agentscope-ai/AgentTeams) v1.2.x (Manager–Workers, Team/Leader/Worker/Human CRs, Matrix rooms, MinIO, Higress, Skills delivery).
+Source of truth: [agentscope-ai/AgentTeams](https://github.com/agentscope-ai/AgentTeams) v1.2
+(`docs/usage/resource-management.md`). Old `spec.leader` / `spec.workers` Team fields are retired.
 
 Pruva does **not** reimplement the collaboration OS. It is the settlement plane those rooms call.
 
-| Our System | AgentTeams Concept | Implementation |
+| Pruva role | AgentTeams CR | Notes |
 | --- | --- | --- |
-| Coordinator | **Manager** | Compiles goal → Team request; does not sit in Team Room. Local: `CoordinatorAgent`. Deploy: Manager CR + persona/skills package. |
-| Incident Lead (logical) | **Team Leader** | Owns Team Room scheduling. MVP: Coordinator performs Leader duties in-process; YAML shows a distinct Leader Worker for AgentTeams apply. |
-| Investigator | **Worker** (QwenPaw/OpenClaw) | Read-only consumer token; skills assigned via `Worker.spec.skills`. |
-| Executor | **Worker** | Effectful tools only through Higress/MCP later; MVP tool contract. |
-| Verifier | **Worker** | No write credentials. Distinct permission scope. |
-| Shared Context | **MinIO + typed run state** | Evidence files / JSON envelopes. Room chat is a projection, not the source of truth. |
-| Task State | **TeamHarness / run object** | `Run.status`, task graph, owner, dependencies. Leader updates; Manager observes. |
-| Agent Communication | **Matrix Team Room + structured payload** | Message schema: sender, receiver, task, claims[], evidence[], uncertainties[], requested_action, risk, confidence. |
-| Skill Invocation | **Manager→Worker skill delivery + registry** | v1.2.2: custom Skill delivery, `Worker.spec.skills`, hot refresh. Pruva registry is the portable contract; Nacos later. |
-| Failure Recovery | **Leader replan + Worker restart policy** | `replan` skill, max 2 cycles, then Human. |
-| Human Approval | **Human CR (L1/L2/L3) in Team Room** | R3+ posts approval card; runtime waits. Element UI or Pruva console. |
+| Coordinator | **Manager** | Compiles goal → Team request. Not a Team Room member. |
+| Incident Lead | **Worker** `role: team_leader` | Owns scheduling in the Team Room. |
+| Investigator | **Worker** | Read-only evidence skills. |
+| Verifier | **Worker** | No write credentials. Distinct skill set. |
+| Executor | **Worker** | Effectful skills only after verdict + policy. |
+| Human L2 | **Human** `permissionLevel: 2` | R3+ approval. |
+| Shared evidence | MinIO URI mapping | `minio://pruva-evidence/{run}/{evidence}` until a live bucket exists. |
+| Messages | Matrix Team Room payload | Typed `AgentMessage` (claims, evidence, uncertainties). |
 
-## Room topology (production)
+## Live apply status
+
+```
+Adapter implemented
+Manifest validated against agentteams.io/v1beta1
+Live cluster execution pending environment
+```
+
+This machine: `agt` CLI not found; Docker daemon not running; `kubectl` not found.
+`pruva agentteams validate` checks schema. `pruva agentteams apply-status` calls
+`agt apply -f examples/agentteams/pruva-team.yaml` **only if** `agt` is on PATH.
+It never fakes a successful apply.
+
+## Room topology
 
 ```
 Manager Room: Human + Manager
         │  (Manager talks only to Leader)
         ▼
 Team Room: Leader + Investigator + Executor + Verifier + Human
-        │
-        ├── DMs only for credential-free clarifications
-        └── Evidence: MinIO paths referenced by claim.evidence_ids
 ```
 
-Team Room does **not** include Manager — matching AgentTeams product rule.
+Team Room does **not** include Manager — AgentTeams product rule.
 
-## CRD sketch (semi-final)
+## Current Team CR (v1.2)
 
-```yaml
-apiVersion: agentteams.io/v1beta1
-kind: Team
-metadata:
-  name: pruva-incident-1
-spec:
-  leader: pruva-leader
-  workers: [pruva-investigator, pruva-executor, pruva-verifier]
----
-kind: Worker
-metadata:
-  name: pruva-verifier
-spec:
-  skills: [validate-schema, cross-source-verify, resolve-conflict, issue-verdict]
-  # no effectful MCP servers
-```
+See `examples/agentteams/pruva-team.yaml`:
 
-## Why this mapping is not forced
+- Worker requires `spec.model`
+- Team uses `spec.workerMembers` with exactly one `role: team_leader`
+- Human uses `displayName` + `permissionLevel` (not `tier`)
 
-OpsPilot already used AgentTeams as an *ops app*. Pruva uses AgentTeams as the *collaboration fabric* and adds objects AgentTeams does not define: Claim, Evidence grade, Conflict, Verdict, Admissibility floor.
+## Why AgentTeams
 
-If we only wrapped four chat bots, we would have failed this document.
+AgentTeams is collaboration fabric (who works with whom).
+Pruva is the settlement plane (whether a claim may become an action).
+They solve orthogonal infrastructure problems.

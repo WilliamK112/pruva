@@ -1,41 +1,43 @@
-# Semi-final apply sketch. Do not treat as a live cluster manifest until values are filled.
 apiVersion: agentteams.io/v1beta1
-kind: Team
+kind: Worker
 metadata:
-  name: pruva-incident
+  name: pruva-leader
 spec:
-  leader: pruva-leader
-  workers:
-    - pruva-investigator
-    - pruva-executor
-    - pruva-verifier
+  model: qwen3.5-plus
+  runtime: qwenpaw
+  identity: |
+    - Name: Pruva Incident Lead
+    - Specialization: task decomposition for settlement runs
+  skills:
+    - team-coordination
+    - task-management
 ---
 apiVersion: agentteams.io/v1beta1
 kind: Worker
 metadata:
   name: pruva-investigator
 spec:
+  model: qwen3.5-plus
+  runtime: qwenpaw
+  identity: |
+    - Name: Investigator
+    - Can collect evidence and file unsettled claims
+    - Cannot execute remediations
   skills:
     - collect-evidence
     - bind-claim
-    - search-runbooks
----
-apiVersion: agentteams.io/v1beta1
-kind: Worker
-metadata:
-  name: pruva-executor
-spec:
-  skills:
-    - draft-remediation
-    - create-rollback-plan
-    - execute-action
-    - check-policy
+    - collect-github-evidence
 ---
 apiVersion: agentteams.io/v1beta1
 kind: Worker
 metadata:
   name: pruva-verifier
 spec:
+  model: qwen3.5-plus
+  runtime: qwenpaw
+  identity: |
+    - Name: Verifier
+    - Settlement officer. No write credentials.
   skills:
     - validate-schema
     - cross-source-verify
@@ -43,10 +45,51 @@ spec:
     - issue-verdict
 ---
 apiVersion: agentteams.io/v1beta1
+kind: Worker
+metadata:
+  name: pruva-executor
+spec:
+  model: qwen3.5-plus
+  runtime: qwenpaw
+  identity: |
+    - Name: Executor
+    - Effectful actions only after verdict + policy
+  skills:
+    - draft-remediation
+    - create-rollback-plan
+    - execute-action
+    - check-policy
+---
+apiVersion: agentteams.io/v1beta1
+kind: Team
+metadata:
+  name: pruva-incident
+spec:
+  description: Pruva settlement team. Manager is not a room member.
+  workerMembers:
+    - name: pruva-leader
+      role: team_leader
+    - name: pruva-investigator
+      role: worker
+    - name: pruva-verifier
+      role: worker
+    - name: pruva-executor
+      role: worker
+---
+apiVersion: agentteams.io/v1beta1
 kind: Human
 metadata:
   name: oncall-l2
 spec:
-  tier: L2
+  displayName: On-call L2
+  permissionLevel: 2
   accessibleTeams:
     - pruva-incident
+  note: Approves R3+ settlement actions
+---
+apiVersion: agentteams.io/v1beta1
+kind: Manager
+metadata:
+  name: pruva-manager
+spec:
+  model: qwen3.5-plus

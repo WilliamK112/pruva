@@ -104,3 +104,24 @@ skills:
     required_permissions: R0
     input_schema: {required: [statement]}
     output_schema: {required: [lesson_id]}
+  - name: collect_github_evidence
+    version: 0.1.0
+    description: Collect GitHub commit, CI, PR, and file evidence
+    used_by_agents: [investigator]
+    required_permissions: R0
+    input_schema: {required: [owner, repo]}
+    output_schema: {required: [evidence_ids]}
+  - name: verify_ci_status
+    version: 0.1.0
+    description: Read combined commit status as CI evidence
+    used_by_agents: [investigator]
+    required_permissions: R0
+    input_schema: {required: [state]}
+    output_schema: {required: [ok]}
+  - name: verify_release_claim
+    version: 0.1.0
+    description: Bind a release-safety claim to commit identity
+    used_by_agents: [investigator]
+    required_permissions: R0
+    input_schema: {required: [sha]}
+    output_schema: {required: [claim_ready]}

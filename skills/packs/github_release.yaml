@@ -1,0 +1,14 @@
+pack: github_release
+version: 0.1.0
+runtime: pruva
+scenario: github_release
+skills:
+  - collect_github_evidence
+  - verify_ci_status
+  - verify_release_claim
+  - bind_claim
+  - issue_verdict
+  - check_policy
+agents: [coordinator, investigator, verifier, executor]
+executor_default: no_production_deploy
+risk_of_promotion: R3

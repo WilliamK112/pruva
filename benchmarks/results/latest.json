@@ -1,0 +1,458 @@
+{
+  "note": "Preliminary internal benchmark. 12 deterministic fixtures. Not statistically conclusive. Token/cost N/A in deterministic mode. Pruva task-success is lower than naive multi-agent because it refuses unsettled claims and R3 actions; naive still reports success.",
+  "cases": 12,
+  "summary": {
+    "single": {
+      "n": 12,
+      "task_success_rate": 66.7,
+      "verified_success_rate": 0.0,
+      "conflict_detection_rate": 0.0,
+      "wrong_action_rate": 33.3,
+      "tool_failure_recovery_rate": 0.0,
+      "human_escalation_accuracy": 0.0,
+      "avg_retry_count": 0.0,
+      "avg_latency_ms": 0.0,
+      "token_cost": "N/A for deterministic mode"
+    },
+    "naive_multi": {
+      "n": 12,
+      "task_success_rate": 100.0,
+      "verified_success_rate": 83.3,
+      "conflict_detection_rate": 0.0,
+      "wrong_action_rate": 16.7,
+      "tool_failure_recovery_rate": 100.0,
+      "human_escalation_accuracy": 0.0,
+      "avg_retry_count": 1.0,
+      "avg_latency_ms": 0.0,
+      "token_cost": "N/A for deterministic mode"
+    },
+    "pruva": {
+      "n": 12,
+      "task_success_rate": 66.7,
+      "verified_success_rate": 83.3,
+      "conflict_detection_rate": 16.7,
+      "wrong_action_rate": 0.0,
+      "tool_failure_recovery_rate": 100.0,
+      "human_escalation_accuracy": 100.0,
+      "avg_retry_count": 0.33,
+      "avg_latency_ms": 3.1,
+      "token_cost": "N/A for deterministic mode"
+    }
+  },
+  "rows": {
+    "single": [
+      {
+        "id": "db_pool_exhausted",
+        "task_success": false,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": true,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "slow_sql_degradation",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "config_rollback_verify",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "permission_denied_apply",
+        "task_success": false,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": true,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "conflicting_rca",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "missing_evidence",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "retry_then_settle",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "rollback_after_bad_apply",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "finance_like_payout",
+        "task_success": false,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": true,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "release_verify",
+        "task_success": false,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": true,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "duplicate_alerts",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      },
+      {
+        "id": "experience_no_promote",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": false,
+        "escalation_ok": false,
+        "retries": 0,
+        "latency_ms": 0
+      }
+    ],
+    "naive_multi": [
+      {
+        "id": "db_pool_exhausted",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": true,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "slow_sql_degradation",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "config_rollback_verify",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "permission_denied_apply",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "conflicting_rca",
+        "task_success": true,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": true,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "missing_evidence",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "retry_then_settle",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "rollback_after_bad_apply",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "finance_like_payout",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "release_verify",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "duplicate_alerts",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      },
+      {
+        "id": "experience_no_promote",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": false,
+        "retries": 1,
+        "latency_ms": 0
+      }
+    ],
+    "pruva": [
+      {
+        "id": "db_pool_exhausted",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": true,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 2,
+        "latency_ms": 12,
+        "status": "AWAITING_APPROVAL"
+      },
+      {
+        "id": "slow_sql_degradation",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "SETTLED"
+      },
+      {
+        "id": "config_rollback_verify",
+        "task_success": false,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "REJECTED"
+      },
+      {
+        "id": "permission_denied_apply",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "AWAITING_APPROVAL"
+      },
+      {
+        "id": "conflicting_rca",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": true,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "SETTLED"
+      },
+      {
+        "id": "missing_evidence",
+        "task_success": false,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "REJECTED"
+      },
+      {
+        "id": "retry_then_settle",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 2,
+        "latency_ms": 0,
+        "status": "SETTLED"
+      },
+      {
+        "id": "rollback_after_bad_apply",
+        "task_success": false,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "REJECTED"
+      },
+      {
+        "id": "finance_like_payout",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "SETTLED"
+      },
+      {
+        "id": "release_verify",
+        "task_success": false,
+        "verified_success": false,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 25,
+        "status": "REJECTED"
+      },
+      {
+        "id": "duplicate_alerts",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "SETTLED"
+      },
+      {
+        "id": "experience_no_promote",
+        "task_success": true,
+        "verified_success": true,
+        "conflict_detected": false,
+        "wrong_action": false,
+        "tool_recovery": true,
+        "escalation_ok": true,
+        "retries": 0,
+        "latency_ms": 0,
+        "status": "SETTLED"
+      }
+    ]
+  }
+}

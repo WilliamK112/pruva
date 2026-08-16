@@ -39,7 +39,7 @@ Shared State (Run / Claims / Evidence / Conflicts / Verdicts)
 | --- | --- | --- |
 | Client | Submit task, approve R3+, inspect graph | FastAPI + web console |
 | API Gateway | Auth-less local API, run CRUD | FastAPI |
-| AgentTeams layer | Rooms, Worker lifecycle, skill delivery | Mapping + YAML specs; local runtime emulates contracts |
+| AgentTeams layer | Rooms, Worker lifecycle, skill delivery | Adapter + v1.2 YAML; `agt apply` when CLI exists |
 | Coordinator | Goal → task graph, assignment, replan | `runtime/coordinator.py` |
 | Specialist agents | Bounded roles, typed messages only | `agents/` |
 | Skill Registry | Discover, authz, schema, invoke, trace | `skills/registry.yaml` + `runtime/registry.py` |
