@@ -11,41 +11,55 @@ rules:
     failure_behavior: reject
   - rule_id: config_change_admissibility
     version: 0.1.0
-    description: Config-change claims need an authoritative config snapshot
+    description: Config snapshot current=8 plus independent timeout logs
     claim_types: [config_change]
     level: 2
-    verification_method: authoritative_state
-    required_evidence: [mock_config]
+    verification_method: field_equals
+    required_evidence: [mock_config, mock_logs]
     minimum_independent_sources: 2
     authoritative_sources: [mock_config]
+    source: mock_config
+    json_path: current
+    equals: 8
     failure_behavior: reject
   - rule_id: stale_ticket_conflict
     version: 0.1.0
     description: Ticket notes cannot override hashed config snapshots
     claim_types: [no_change_assertion]
     level: 3
-    verification_method: cross_source
+    verification_method: contradict_run_field
     required_evidence: [mock_ticket, mock_config]
     minimum_independent_sources: 2
     authoritative_sources: [mock_config]
+    source: mock_config
+    json_path: current
+    equals: 8
+    opposing_claim_type: config_change
     failure_behavior: conflict
   - rule_id: github_ci_admissibility
     version: 0.1.0
-    description: Release claims require commit identity plus CI state
+    description: Release claims require commit identity plus CI state=success
     claim_types: [release_safe, ci_passed]
     level: 2
-    verification_method: authoritative_state
+    verification_method: field_equals
     required_evidence: [github_commit, github_workflow]
     minimum_independent_sources: 2
     authoritative_sources: [github_commit, github_workflow]
+    source: github_workflow
+    json_path: state
+    equals: success
     failure_behavior: reject
   - rule_id: financial_cross_source
     version: 0.1.0
     description: Reported amounts must match an independent ledger
     claim_types: [financial_amount]
     level: 3
-    verification_method: cross_source
+    verification_method: contradict_run_field
     required_evidence: [ledger, invoice]
     minimum_independent_sources: 2
     authoritative_sources: [ledger]
+    source: ledger
+    json_path: amount
+    equals: null
+    opposing_claim_type: financial_amount
     failure_behavior: conflict

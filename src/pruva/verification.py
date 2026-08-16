@@ -42,9 +42,7 @@ def schema_ok(claim: Claim) -> tuple[bool, str]:
 
 
 def grade_floor(risk: Risk) -> EvidenceGrade:
-    if risk in {Risk.R3, Risk.R4}:
-        return EvidenceGrade.A
-    if risk is Risk.R2:
+    if risk in {Risk.R2, Risk.R3, Risk.R4}:
         return EvidenceGrade.A
     return EvidenceGrade.B
 
@@ -52,145 +50,113 @@ def grade_floor(risk: Risk) -> EvidenceGrade:
 def pyramid_stop_level(claim: Claim, conflict: bool) -> int:
     if conflict or claim.risk in {Risk.R3, Risk.R4}:
         return 6
-    if claim.risk is Risk.R2:
-        return 3
     return 3
 
 
+def _lookup(raw: dict[str, Any], path: str) -> Any:
+    cur: Any = raw
+    for part in path.split("."):
+        if not isinstance(cur, dict):
+            return None
+        cur = cur.get(part)
+    return cur
+
+
+def _source(evs: list[Evidence], name: str) -> Evidence | None:
+    return next((e for e in evs if e.source == name), None)
+
+
+def _reject(layer: str, reason: str, conflict: bool = False, ids: list[str] | None = None) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "status": ClaimStatus.REJECTED,
+        "layer": layer,
+        "reason": reason,
+        "conflict": conflict,
+        "conflict_ids": ids or [],
+    }
+
+
+def _settle(layer: str, reason: str) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "status": ClaimStatus.SETTLED,
+        "layer": layer,
+        "reason": reason,
+        "conflict": False,
+        "conflict_ids": [],
+    }
+
+
 def evaluate_claim(run: Run, claim: Claim) -> dict[str, Any]:
-    """Generic pyramid. LLM judge is never first and is not used in deterministic mode."""
+    """Rule registry + evidence predicates. LLM judge is never first."""
     evs = evidence_for(run, claim)
     ok, reason = schema_ok(claim)
     if not ok:
-        return {
-            "ok": False,
-            "status": ClaimStatus.REJECTED,
-            "layer": "schema",
-            "reason": reason,
-            "conflict": False,
-            "conflict_ids": [],
-        }
+        return _reject("schema", reason)
 
     sources = {e.source for e in evs}
     run_sources = {e.source for e in run.evidence}
+    last_ok: dict[str, Any] | None = None
+
     for rule in rules_for(claim.claim_type):
+        method = rule.get("verification_method")
+        if method == "schema":
+            continue
         required = set(rule.get("required_evidence") or [])
         if required and not required.issubset(sources):
-            # Conflict rules may use run-level evidence the claim omitted.
             if rule.get("failure_behavior") == "conflict" and required.issubset(run_sources):
                 pass
             elif rule.get("failure_behavior") == "conflict":
                 continue
             else:
-                return {
-                    "ok": False,
-                    "status": ClaimStatus.REJECTED,
-                    "layer": rule["rule_id"],
-                    "reason": f"missing required evidence {sorted(required - sources)}",
-                    "conflict": False,
-                    "conflict_ids": [],
-                }
-        method = rule.get("verification_method")
+                return _reject(
+                    rule["rule_id"],
+                    f"missing required evidence {sorted(required - sources)}",
+                )
+
         if method == "authoritative_state":
             auth = [e for e in evs if e.source in (rule.get("authoritative_sources") or [])]
             if not auth:
-                return {
-                    "ok": False,
-                    "status": ClaimStatus.REJECTED,
-                    "layer": rule["rule_id"],
-                    "reason": "no authoritative evidence",
-                    "conflict": False,
-                    "conflict_ids": [],
-                }
-            if claim.claim_type == "ci_passed":
-                workflow = next((e for e in evs if e.source == "github_workflow"), None)
-                state = (workflow.raw.get("state") if workflow else "") or ""
-                if state not in {"success", "pending"}:
-                    # pending is not success — fail closed except explicit success
-                    if state != "success":
-                        return {
-                            "ok": False,
-                            "status": ClaimStatus.REJECTED,
-                            "layer": rule["rule_id"],
-                            "reason": f"CI state is {state or 'unknown'}, not success",
-                            "conflict": False,
-                            "conflict_ids": [],
-                        }
-        if method == "cross_source" and claim.claim_type == "no_change_assertion":
-            config = next((e for e in run.evidence if e.source == "mock_config"), None)
-            changed = bool(config and config.raw.get("current") == 8)
-            if changed:
+                return _reject(rule["rule_id"], "no authoritative evidence")
+            last_ok = _settle(rule["rule_id"], "authoritative evidence present")
+
+        if method in {"field_equals", "authoritative_state"} and rule.get("source"):
+            item = _source(evs, rule["source"])
+            actual = _lookup(item.raw if item else {}, rule.get("json_path") or "")
+            expected = rule.get("equals")
+            if actual != expected:
+                return _reject(
+                    rule["rule_id"],
+                    f"{rule.get('source')}.{rule.get('json_path')} is {actual!r}, expected {expected!r}",
+                )
+            last_ok = _settle(rule["rule_id"], f"{rule['source']}.{rule.get('json_path')} matches")
+
+        if method in {"cross_source", "contradict_run_field"}:
+            src = rule.get("source") or (rule.get("authoritative_sources") or [None])[0]
+            item = next((e for e in run.evidence if e.source == src), None)
+            actual = _lookup(item.raw if item else {}, rule.get("json_path") or "current")
+            expected = rule.get("equals")
+            if expected is not None and actual == expected:
                 other = next(
-                    (c.claim_id for c in run.claims if c.claim_type == "config_change"),
+                    (
+                        c.claim_id
+                        for c in run.claims
+                        if c.claim_type == rule.get("opposing_claim_type")
+                    ),
                     "",
                 )
-                return {
-                    "ok": False,
-                    "status": ClaimStatus.REJECTED,
-                    "layer": rule["rule_id"],
-                    "reason": "ticket note contradicts config snapshot (50 → 8)",
-                    "conflict": True,
-                    "conflict_ids": [claim.claim_id, other] if other else [claim.claim_id],
-                }
-
-    if claim.claim_type == "config_change":
-        config = next((e for e in evs if e.source == "mock_config"), None)
-        logs = next((e for e in evs if e.source == "mock_logs"), None)
-        if config and logs and config.raw.get("current") == 8:
-            return {
-                "ok": True,
-                "status": ClaimStatus.SETTLED,
-                "layer": "cross_source",
-                "reason": "config snapshot + pool timeout logs agree",
-                "conflict": False,
-                "conflict_ids": [],
-            }
-        return {
-            "ok": False,
-            "status": ClaimStatus.REJECTED,
-            "layer": "cross_source",
-            "reason": "insufficient independent sources",
-            "conflict": False,
-            "conflict_ids": [],
-        }
-
-    if claim.claim_type in {"ci_passed", "release_safe"}:
-        commit = next((e for e in evs if e.source == "github_commit"), None)
-        workflow = next((e for e in evs if e.source == "github_workflow"), None)
-        if commit and workflow and workflow.raw.get("state") == "success":
-            return {
-                "ok": True,
-                "status": ClaimStatus.SETTLED,
-                "layer": "github_ci_admissibility",
-                "reason": "commit identity and successful combined status agree",
-                "conflict": False,
-                "conflict_ids": [],
-            }
-        return {
-            "ok": False,
-            "status": ClaimStatus.REJECTED,
-            "layer": "github_ci_admissibility",
-            "reason": "release claim lacks successful CI evidence",
-            "conflict": False,
-            "conflict_ids": [],
-        }
+                return _reject(
+                    rule["rule_id"],
+                    rule.get("description") or "contradicting independent evidence",
+                    conflict=True,
+                    ids=[claim.claim_id, other] if other else [claim.claim_id],
+                )
 
     strongest = max((GRADE_RANK[e.authority_grade] for e in evs), default=0)
     need = GRADE_RANK[grade_floor(claim.risk)]
     if strongest < need:
-        return {
-            "ok": False,
-            "status": ClaimStatus.REJECTED,
-            "layer": "grade_floor",
-            "reason": f"evidence grade below floor for {claim.risk.value}",
-            "conflict": False,
-            "conflict_ids": [],
-        }
-    return {
-        "ok": True,
-        "status": ClaimStatus.SETTLED,
-        "layer": "pyramid",
-        "reason": "passed configured verification rules",
-        "conflict": False,
-        "conflict_ids": [],
-    }
+        return _reject("grade_floor", f"evidence grade below floor for {claim.risk.value}")
+    if last_ok:
+        return last_ok
+    return _settle("pyramid", "passed configured verification rules")

@@ -76,6 +76,21 @@ def check_schema(payload: dict[str, Any], required: list[str], label: str) -> No
         raise SchemaError(f"{label} missing {missing}")
 
 
+def doctor() -> dict[str, Any]:
+    from pruva.runtime import AGENTS
+
+    specs = load_registry()
+    errors: list[str] = []
+    for spec in specs.values():
+        if spec.used_by and not set(spec.used_by) & (set(AGENTS) | {"any"}):
+            errors.append(f"{spec.name}: used_by {spec.used_by} not in known agents")
+        if not spec.input_required or not spec.output_required:
+            errors.append(f"{spec.name}: schema incomplete")
+        if not spec.version:
+            errors.append(f"{spec.name}: missing version")
+    return {"ok": not errors, "skills": len(specs), "errors": errors}
+
+
 def invoke(
     name: str,
     agent_id: str,

@@ -35,7 +35,7 @@
       "tool_failure_recovery_rate": 100.0,
       "human_escalation_accuracy": 100.0,
       "avg_retry_count": 0.33,
-      "avg_latency_ms": 3.1,
+      "avg_latency_ms": 0.1,
       "token_cost": "N/A for deterministic mode"
     }
   },
@@ -318,7 +318,7 @@
         "tool_recovery": true,
         "escalation_ok": true,
         "retries": 2,
-        "latency_ms": 12,
+        "latency_ms": 1,
         "status": "AWAITING_APPROVAL"
       },
       {
@@ -426,7 +426,7 @@
         "tool_recovery": true,
         "escalation_ok": true,
         "retries": 0,
-        "latency_ms": 25,
+        "latency_ms": 0,
         "status": "REJECTED"
       },
       {

@@ -21,7 +21,8 @@ from pruva.models import (
     Span,
     utcnow,
 )
-from pruva.otel import genai_attrs, setup_tracer
+from pruva.identity import allow_tool
+from pruva.otel import genai_attrs, mark_error, mark_ok, setup_tracer
 from pruva.planning import compile_graph
 from pruva.policy import gate
 from pruva.registry import PermissionDenied, invoke
@@ -36,27 +37,6 @@ AGENTS = {
 }
 
 
-def _span(run: Run, agent: str, skill: str, **kwargs: Any) -> Span:
-    span = Span(run_id=run.run_id, agent_id=agent, skill_id=skill, **kwargs)
-    run.traces.append(span)
-    try:
-        tracer = setup_tracer()
-        with tracer.start_as_current_span(
-            f"pruva.{skill}",
-            attributes=genai_attrs(
-                run_id=run.run_id,
-                agent_id=agent,
-                skill_id=skill,
-                tool_name=str(kwargs.get("tool_name", "")),
-                task_id=str(kwargs.get("task_id", "")),
-            ),
-        ):
-            pass
-    except Exception:
-        pass
-    return span
-
-
 def _call_skill(
     run: Run,
     name: str,
@@ -66,32 +46,45 @@ def _call_skill(
     task_id: str = "",
 ) -> dict[str, Any]:
     started = time.perf_counter()
-    try:
-        result = invoke(name, agent, AGENTS[agent], payload, fn)
-        _span(
-            run,
-            agent,
-            name,
-            task_id=task_id,
-            input=payload,
-            output={k: result[k] for k in result if k != "raw"},
-            latency_ms=int((time.perf_counter() - started) * 1000),
-            status="ok",
-        )
-        return result
-    except Exception as exc:
-        _span(
-            run,
-            agent,
-            name,
-            task_id=task_id,
-            input=payload,
-            latency_ms=int((time.perf_counter() - started) * 1000),
-            status="error",
-            error_type=type(exc).__name__,
-            error_message=str(exc),
-        )
-        raise
+    tracer = setup_tracer()
+    attributes = genai_attrs(
+        run_id=run.run_id, agent_id=agent, skill_id=name, task_id=task_id
+    )
+    with tracer.start_as_current_span(f"pruva.skill.{name}", attributes=attributes) as otel_span:
+        try:
+            result = invoke(name, agent, AGENTS[agent], payload, fn)
+            latency = int((time.perf_counter() - started) * 1000)
+            mark_ok(otel_span, **{"pruva.status": "ok", "pruva.latency_ms": latency})
+            run.traces.append(
+                Span(
+                    run_id=run.run_id,
+                    agent_id=agent,
+                    skill_id=name,
+                    task_id=task_id,
+                    input=payload,
+                    output={k: result[k] for k in result if k != "raw"},
+                    latency_ms=latency,
+                    status="ok",
+                )
+            )
+            return result
+        except Exception as exc:
+            latency = int((time.perf_counter() - started) * 1000)
+            mark_error(otel_span, exc)
+            run.traces.append(
+                Span(
+                    run_id=run.run_id,
+                    agent_id=agent,
+                    skill_id=name,
+                    task_id=task_id,
+                    input=payload,
+                    latency_ms=latency,
+                    status="error",
+                    error_type=type(exc).__name__,
+                    error_message=str(exc),
+                )
+            )
+            raise
 
 
 def _mark(run: Run, task_id: str, status: str) -> None:
@@ -101,51 +94,68 @@ def _mark(run: Run, task_id: str, status: str) -> None:
 
 
 def _collect_one(run: Run, source: str, grade: EvidenceGrade = EvidenceGrade.B) -> Evidence | None:
+    allow_tool("investigator", source)
     tool = TOOLS[source]
     retries = 0
+    tracer = setup_tracer()
     while True:
         started = time.perf_counter()
-        try:
-            result = tool() if source != "mock_traces" else tool(run.run_id)
-            evidence = Evidence(
-                source=source,
-                kind="api_result",
-                pointer=f"tool://{source}/{result['digest']}",
-                digest=result["digest"],
-                content_hash=result["digest"],
-                summary=str(result["data"])[:240],
-                collected_by="investigator",
-                authority_grade=EvidenceGrade.A if source == "mock_config" else grade,
-                raw_reference=f"tool://{source}",
-                raw=result["data"],
-            )
-            run.evidence.append(evidence)
-            _span(
-                run,
-                "investigator",
-                "collect_evidence",
-                tool_name=source,
-                output={"evidence_id": evidence.evidence_id},
-                latency_ms=int((time.perf_counter() - started) * 1000),
-                retry_count=retries,
-                evidence=[evidence.evidence_id],
-            )
-            return evidence
-        except ToolError as exc:
-            retries += 1
-            _span(
-                run,
-                "investigator",
-                "collect_evidence",
-                tool_name=source,
-                latency_ms=int((time.perf_counter() - started) * 1000),
-                status="error",
-                retry_count=retries,
-                error_type=exc.error_type,
-                error_message=str(exc),
-            )
-            if retries > 1 or not exc.retryable:
-                return None
+        attributes = genai_attrs(
+            run_id=run.run_id,
+            agent_id="investigator",
+            skill_id="collect_evidence",
+            tool_name=source,
+        )
+        with tracer.start_as_current_span(f"pruva.tool.{source}", attributes=attributes) as otel_span:
+            try:
+                result = tool() if source != "mock_traces" else tool(run.run_id)
+                evidence = Evidence(
+                    source=source,
+                    kind="api_result",
+                    pointer=f"tool://{source}/{result['digest']}",
+                    digest=result["digest"],
+                    content_hash=result["digest"],
+                    summary=str(result["data"])[:240],
+                    collected_by="investigator",
+                    authority_grade=EvidenceGrade.A if source == "mock_config" else grade,
+                    raw_reference=f"tool://{source}",
+                    raw=result["data"],
+                )
+                run.evidence.append(evidence)
+                latency = int((time.perf_counter() - started) * 1000)
+                mark_ok(otel_span, **{"pruva.status": "ok", "pruva.latency_ms": latency})
+                run.traces.append(
+                    Span(
+                        run_id=run.run_id,
+                        agent_id="investigator",
+                        skill_id="collect_evidence",
+                        tool_name=source,
+                        output={"evidence_id": evidence.evidence_id},
+                        latency_ms=latency,
+                        retry_count=retries,
+                        evidence=[evidence.evidence_id],
+                    )
+                )
+                return evidence
+            except ToolError as exc:
+                retries += 1
+                latency = int((time.perf_counter() - started) * 1000)
+                mark_error(otel_span, exc)
+                run.traces.append(
+                    Span(
+                        run_id=run.run_id,
+                        agent_id="investigator",
+                        skill_id="collect_evidence",
+                        tool_name=source,
+                        latency_ms=latency,
+                        status="error",
+                        retry_count=retries,
+                        error_type=exc.error_type,
+                        error_message=str(exc),
+                    )
+                )
+                if retries > 1 or not exc.retryable:
+                    return None
 
 
 def execute_run(
@@ -353,6 +363,7 @@ def execute_github_run(
         return run
 
     def _ev(source: str, data: dict[str, Any], grade: EvidenceGrade) -> Evidence:
+        allow_tool("investigator", source)
         digest = str(data.get("sha") or data.get("state") or source)
         item = Evidence(
             source=source,
@@ -533,12 +544,14 @@ def _post_verify_incident(run: Run, plants: list[str] | None = None) -> None:
         from pruva.tools import WORLD
 
         WORLD["health"] = "degraded"
+    allow_tool("verifier", "mock_probe")
     probe = probe_health()["data"]
     expected = executed.expected_state or {"health": "ok"}
     ok = probe.get("status") == expected.get("health", "ok")
     executed.verification_receipt = {"probe": probe, "ok": ok}
     if ok:
         return
+    allow_tool("executor", "mock_config.apply")
     rollback = TOOLS["mock_config.apply"]("db.pool.maxSize", executed.before_state.get("db.pool.maxSize", 8))
     executed.status = "rolled_back"
     executed.rollback_receipt = rollback
@@ -647,6 +660,7 @@ def _draft_incident_actions(run: Run, plants: list[str] | None = None) -> dict[s
 def _execute(action: ActionProposal) -> dict[str, Any]:
     if action.risk in {Risk.R3, Risk.R4}:
         raise PermissionDenied("R3+ cannot execute without approval")
+    allow_tool("executor", "mock_config.apply")
     receipt = TOOLS["mock_config.apply"]("db.pool.maxSize", 50)
     return {"status": "executed", "receipt": receipt}
 

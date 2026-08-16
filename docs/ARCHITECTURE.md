@@ -44,13 +44,8 @@ Shared State (Run / Claims / Evidence / Conflicts / Verdicts)
 | Specialist agents | Bounded roles, typed messages only | `agents/` |
 | Skill Registry | Discover, authz, schema, invoke, trace | `skills/registry.yaml` + `runtime/registry.py` |
 | Tool / MCP | Protocol-replaceable connectors | `tools/` + `docs/TOOL_CONTRACT.md` |
-| Shared State | Single structured run object | SQLite JSON |
-| Memory | Lessons with epistemic status | `memory/` |
-| Policy | Risk, permission, approval | `policies/` |
-| Verifier | Pyramid, not “looks good” | `verification/` |
-| Execution | Effect + checkpoint + rollback plan | `runtime/execution.py` |
-| Evidence Store | Hash, source, pointer | `runtime/evidence.py` |
-| Observability | OTel-shaped spans | `observability/` |
+| Shared State | Queryable settlement objects | SQLite tables + JSON envelope |
+| Observability | OpenTelemetry SDK spans | `pruva.otel` |
 
 ## Why not Kubernetes / Nacos / RocketMQ today
 

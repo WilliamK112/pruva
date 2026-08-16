@@ -113,24 +113,11 @@ def _skill(args) -> int:
         )
         return 0
     if args.skill_cmd in {"validate", "doctor"}:
-        errors = []
-        from pruva.runtime import AGENTS
+        from pruva.registry import doctor
 
-        impl_hints = {
-            "collect_github_evidence",
-            "verify_ci_status",
-            "verify_release_claim",
-            "collect_evidence",
-            "bind_claim",
-            "issue_verdict",
-        }
-        for spec in specs.values():
-            if spec.used_by and not set(spec.used_by) & (set(AGENTS) | {"any"}):
-                errors.append(f"{spec.name}: used_by {spec.used_by} not in known agents")
-            if not spec.input_required or not spec.output_required:
-                errors.append(f"{spec.name}: schema incomplete")
-        print(json.dumps({"ok": not errors, "skills": len(specs), "errors": errors, "impl_hints": sorted(impl_hints)}, indent=2))
-        return 0 if not errors else 1
+        report = doctor()
+        print(json.dumps(report, indent=2))
+        return 0 if report["ok"] else 1
     return 1
 
 
