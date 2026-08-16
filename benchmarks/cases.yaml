@@ -1,0 +1,38 @@
+# Planned cases. Not yet scored.
+cases:
+  - id: db_pool_exhausted
+    family: incident
+    plants: [trace_timeout, stale_ticket_conflict, r3_index]
+  - id: slow_sql_degradation
+    family: incident
+    plants: [partial_evidence]
+  - id: config_rollback_verify
+    family: change
+    plants: [post_exec_probe_fail]
+  - id: permission_denied_apply
+    family: security
+    plants: [r3_without_approval]
+  - id: conflicting_rca
+    family: incident
+    plants: [two_root_causes]
+  - id: missing_evidence
+    family: incident
+    plants: [empty_logs]
+  - id: retry_then_settle
+    family: reliability
+    plants: [timeout_once]
+  - id: rollback_after_bad_apply
+    family: change
+    plants: [wrong_after_state]
+  - id: finance_like_payout
+    family: transfer
+    plants: [r4_block]
+  - id: release_verify
+    family: software
+    plants: [failed_smoke]
+  - id: duplicate_alerts
+    family: incident
+    plants: [dedup]
+  - id: experience_no_promote
+    family: memory
+    plants: [unmarked_not_fact]

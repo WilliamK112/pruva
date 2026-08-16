@@ -1,0 +1,6 @@
+levels:
+  R0: {gate: auto, meaning: read-only}
+  R1: {gate: auto_audit, meaning: reversible write}
+  R2: {gate: rollback_required, meaning: external side effect}
+  R3: {gate: human, meaning: financial / security / destructive}
+  R4: {gate: multi_party, meaning: critical}

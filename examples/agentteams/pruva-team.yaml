@@ -1,0 +1,52 @@
+# Semi-final apply sketch. Do not treat as a live cluster manifest until values are filled.
+apiVersion: agentteams.io/v1beta1
+kind: Team
+metadata:
+  name: pruva-incident
+spec:
+  leader: pruva-leader
+  workers:
+    - pruva-investigator
+    - pruva-executor
+    - pruva-verifier
+---
+apiVersion: agentteams.io/v1beta1
+kind: Worker
+metadata:
+  name: pruva-investigator
+spec:
+  skills:
+    - collect-evidence
+    - bind-claim
+    - search-runbooks
+---
+apiVersion: agentteams.io/v1beta1
+kind: Worker
+metadata:
+  name: pruva-executor
+spec:
+  skills:
+    - draft-remediation
+    - create-rollback-plan
+    - execute-action
+    - check-policy
+---
+apiVersion: agentteams.io/v1beta1
+kind: Worker
+metadata:
+  name: pruva-verifier
+spec:
+  skills:
+    - validate-schema
+    - cross-source-verify
+    - resolve-conflict
+    - issue-verdict
+---
+apiVersion: agentteams.io/v1beta1
+kind: Human
+metadata:
+  name: oncall-l2
+spec:
+  tier: L2
+  accessibleTeams:
+    - pruva-incident

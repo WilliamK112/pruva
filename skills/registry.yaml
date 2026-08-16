@@ -1,0 +1,106 @@
+skills:
+  - name: compile_task_graph
+    version: 0.1.0
+    description: Compile a goal into a dependency-aware task graph
+    used_by_agents: [coordinator]
+    required_permissions: R0
+    input_schema: {required: [objective]}
+    output_schema: {required: [tasks]}
+  - name: assign_work
+    version: 0.1.0
+    description: Bind tasks to agents and required skills
+    used_by_agents: [coordinator]
+    required_permissions: R0
+    input_schema: {required: [tasks]}
+    output_schema: {required: [assignments]}
+  - name: replan
+    version: 0.1.0
+    description: Rebuild remaining work after a verdict or conflict
+    used_by_agents: [coordinator]
+    required_permissions: R0
+    input_schema: {required: [reason]}
+    output_schema: {required: [replan_count]}
+  - name: collect_evidence
+    version: 0.1.0
+    description: Collect tool observations as evidence objects
+    used_by_agents: [investigator]
+    required_permissions: R0
+    input_schema: {required: [sources]}
+    output_schema: {required: [evidence_ids]}
+  - name: bind_claim
+    version: 0.1.0
+    description: Bind evidence and uncertainties into an unsettled claim
+    used_by_agents: [investigator]
+    required_permissions: R0
+    input_schema: {required: [statement, evidence_ids]}
+    output_schema: {required: [claim_id]}
+  - name: search_runbooks
+    version: 0.1.0
+    description: Search local runbook files
+    used_by_agents: [investigator]
+    required_permissions: R0
+    input_schema: {required: [query]}
+    output_schema: {required: [hits]}
+  - name: draft_remediation
+    version: 0.1.0
+    description: Draft actions from settled claims
+    used_by_agents: [executor]
+    required_permissions: R0
+    input_schema: {required: [settled_claim_ids]}
+    output_schema: {required: [action_ids]}
+  - name: create_rollback_plan
+    version: 0.1.0
+    description: Attach before/after and undo steps
+    used_by_agents: [executor]
+    required_permissions: R0
+    input_schema: {required: [action_id]}
+    output_schema: {required: [rollback]}
+  - name: execute_action
+    version: 0.1.0
+    description: Execute a gated action and write a receipt
+    used_by_agents: [executor]
+    required_permissions: R2
+    input_schema: {required: [action_id]}
+    output_schema: {required: [status]}
+  - name: validate_schema
+    version: 0.1.0
+    description: Deterministic claim/evidence schema checks
+    used_by_agents: [verifier]
+    required_permissions: R0
+    input_schema: {required: [claim_id]}
+    output_schema: {required: [ok]}
+  - name: cross_source_verify
+    version: 0.1.0
+    description: Compare two independent evidence sources
+    used_by_agents: [verifier]
+    required_permissions: R0
+    input_schema: {required: [claim_id]}
+    output_schema: {required: [ok]}
+  - name: resolve_conflict
+    version: 0.1.0
+    description: Resolve a conflict by evidence comparison
+    used_by_agents: [verifier]
+    required_permissions: R0
+    input_schema: {required: [conflict_id]}
+    output_schema: {required: [resolution]}
+  - name: issue_verdict
+    version: 0.1.0
+    description: Write a settlement verdict
+    used_by_agents: [verifier]
+    required_permissions: R0
+    input_schema: {required: [claim_id, status]}
+    output_schema: {required: [verdict_id]}
+  - name: check_policy
+    version: 0.1.0
+    description: Risk and permission gate
+    used_by_agents: [coordinator, executor]
+    required_permissions: R0
+    input_schema: {required: [risk]}
+    output_schema: {required: [allowed]}
+  - name: capture_experience
+    version: 0.1.0
+    description: Write post-run lessons with epistemic status
+    used_by_agents: [coordinator]
+    required_permissions: R0
+    input_schema: {required: [statement]}
+    output_schema: {required: [lesson_id]}
